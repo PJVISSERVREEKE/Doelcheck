@@ -93,3 +93,5 @@ De huidige focus is rekenen. Mogelijke volgende stappen:
 - koppeling maken tussen methodes, blokken/lessen en SLO-doelen
 - leschecks opslaan per datum en klas
 - rapportages exporteren voor gesprekken en overdracht
+
+- vercel redeploy
