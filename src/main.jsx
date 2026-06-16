@@ -353,9 +353,11 @@ function App() {
       const absent = values.filter((status) => status === "ziek").length;
       const mastered = values.filter((status) => masteredStatuses.has(status)).length;
       const attention = values.filter((status) => status === "nogNiet").length;
+      const challenge = values.filter((status) => status === "heelGoed").length;
 
       return {
         attention,
+        challenge,
         filled,
         goal,
         goalDate: tracker.goalDates?.[goalId],
@@ -493,6 +495,19 @@ function App() {
     downloadCsv(`doelcheck-${tracker.className.replace(/\s+/g, "-").toLowerCase()}-${tracker.measurementDate}.csv`, rows);
   }
 
+  function selectTrackedGoal(row) {
+    if (!row?.goal) {
+      return;
+    }
+
+    updateTracker({
+      selectedBlock: row.goal.block,
+      selectedGoalId: row.goalId,
+      selectedGroup: row.goal.group,
+    });
+    setActiveTab("analysis");
+  }
+
   return (
     <main className="app-shell">
       <header className="site-header">
@@ -627,8 +642,10 @@ function App() {
           counts={counts}
           goalInsight={goalInsight}
           mastery={mastery}
+          onSelectGoal={selectTrackedGoal}
           selectedDate={tracker.measurementDate}
           selectedGoal={selectedGoal}
+          trackedGoals={trackedGoals}
         />
       ) : null}
 
@@ -640,6 +657,7 @@ function App() {
           pupils={pupils}
           resetTracker={resetTracker}
           setActiveTab={setActiveTab}
+          selectTrackedGoal={selectTrackedGoal}
           trackedGoals={trackedGoals}
           tracker={tracker}
           updateTracker={updateTracker}
@@ -777,8 +795,19 @@ function LessonCheckView({
   );
 }
 
-function AnalysisView({ counts, goalInsight, mastery, selectedDate, selectedGoal }) {
-  const previousScore = percentage(goalInsight.previousMastered, goalInsight.previousFilled);
+function AnalysisView({
+  counts,
+  goalInsight,
+  mastery,
+  onSelectGoal,
+  selectedDate,
+  selectedGoal,
+  trackedGoals,
+}) {
+  const trackedByGoalId = new Map(trackedGoals.map((row) => [row.goalId, row]));
+  const currentTrackedGoal = trackedByGoalId.get(selectedGoal.id);
+  const previousTrackedGoal = trackedByGoalId.get(goalInsight.previousGoal?.id);
+  const previousScore = previousTrackedGoal?.score ?? percentage(goalInsight.previousMastered, goalInsight.previousFilled);
 
   return (
     <section className="analysis-layout">
@@ -789,23 +818,30 @@ function AnalysisView({ counts, goalInsight, mastery, selectedDate, selectedGoal
         <div className="network-list">
           <NetworkRow
             label="Voorwaarde"
+            onClick={previousTrackedGoal ? () => onSelectGoal(previousTrackedGoal) : null}
             score={goalInsight.previousGoal ? `${previousScore}%` : "nog meten"}
             text={goalInsight.previousGoal?.lessonGoal || "Meet een eerder doel om voorkennis scherper te maken."}
           />
           <NetworkRow
             active
             label="Vandaag"
-            score="nu meten"
+            onClick={currentTrackedGoal ? () => onSelectGoal(currentTrackedGoal) : null}
+            score={currentTrackedGoal ? `${currentTrackedGoal.score}%` : "nu meten"}
             text={selectedGoal.lessonGoal}
           />
-          {goalInsight.followUpGoals.slice(0, 2).map((goal) => (
-            <NetworkRow
-              key={goal.id}
-              label="Vervolg"
-              score={`B${goal.block} L${goal.lesson}`}
-              text={goal.lessonGoal}
-            />
-          ))}
+          {goalInsight.followUpGoals.slice(0, 2).map((goal) => {
+            const trackedGoal = trackedByGoalId.get(goal.id);
+
+            return (
+              <NetworkRow
+                key={goal.id}
+                label="Vervolg"
+                onClick={trackedGoal ? () => onSelectGoal(trackedGoal) : null}
+                score={trackedGoal ? `${trackedGoal.score}%` : `B${goal.block} L${goal.lesson}`}
+                text={goal.lessonGoal}
+              />
+            );
+          })}
         </div>
       </section>
 
@@ -858,9 +894,21 @@ function AnalysisView({ counts, goalInsight, mastery, selectedDate, selectedGoal
   );
 }
 
-function NetworkRow({ active = false, label, score, text }) {
+function NetworkRow({ active = false, label, onClick = null, score, text }) {
+  const className = `${active ? "network-row active" : "network-row"}${onClick ? " clickable" : ""}`;
+
+  if (onClick) {
+    return (
+      <button className={className} onClick={onClick} type="button">
+        <span>{label}</span>
+        <strong>{text}</strong>
+        <b>{score}</b>
+      </button>
+    );
+  }
+
   return (
-    <div className={active ? "network-row active" : "network-row"}>
+    <div className={className}>
       <span>{label}</span>
       <strong>{text}</strong>
       <b>{score}</b>
@@ -937,7 +985,7 @@ function ManageView({
   hasAnyData,
   pupils,
   resetTracker,
-  setActiveTab,
+  selectTrackedGoal,
   trackedGoals,
   tracker,
   updateTracker,
@@ -972,14 +1020,7 @@ function ManageView({
               <button
                 className={row.goalId === currentGoalId ? "active" : ""}
                 key={row.goalId}
-                onClick={() => {
-                  updateTracker({
-                    selectedBlock: row.goal?.block || tracker.selectedBlock,
-                    selectedGoalId: row.goalId,
-                    selectedGroup: row.goal?.group || tracker.selectedGroup,
-                  });
-                  setActiveTab("analysis");
-                }}
+                onClick={() => selectTrackedGoal(row)}
                 type="button"
               >
                 <span>{row.goal ? `G${row.goal.group} B${row.goal.block} L${row.goal.lesson}` : row.goalId}</span>

@@ -678,16 +678,29 @@ tbody th {
   grid-template-columns: 92px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
+  width: 100%;
   min-height: 72px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fbfdfd;
+  color: var(--ink);
+  font: inherit;
   padding: 12px;
+  text-align: left;
 }
 
 .network-row.active {
   border-color: var(--teal-mid);
   background: rgba(192, 232, 237, 0.4);
+}
+
+.network-row.clickable {
+  cursor: pointer;
+}
+
+.network-row.clickable:hover {
+  border-color: var(--teal-mid);
+  background: rgba(192, 232, 237, 0.25);
 }
 
 .network-row span {
